@@ -4,4 +4,4 @@ WebSpatial互換レイヤーのサンプルサイト（ビルド済みファイ�
 
 https://sas-news.github.io/webspatial-compat-demo/
 
-実験版です。Quest 2実機での動作は未確認です。
+実験版です。Quest 2での確認は一部の操作だけです。
