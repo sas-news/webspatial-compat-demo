@@ -15,22 +15,23 @@
 </style>
 <h1>キーボードの比較テスト</h1>
 <p>ボタンを押す → VRでトリガーを引く → 何文字か打つ → キーボードを閉じる → 自動でここへ戻る</p>
-<p>文字が届くとVRの背景が<b>緑</b>になります。1から5まで順にどうぞ。 <a href="./">メインページへ戻る</a></p>
+<p>1と2は、開いたページの「ENTER VR」を押します。3から5は、届くと背景が<b>緑</b>になります。 <a href="./">メインページへ戻る</a></p>
 <table id="tests"></table>
 <p>結果（これを送ってください）</p>
 <pre id="result"></pre>
 <script>
   // Plain WebXR, without the compatibility layer: finds out which way of starting
-  // a session lets the headset's keyboard deliver text. 1 is what Meta's sample does.
+  // a session lets the headset's keyboard deliver text. 1 is Meta's sample itself.
   const OURS = { optionalFeatures: ['local-floor', 'hand-tracking'] }
+  const LAYERS = { requiredFeatures: ['layers'] }
   const TESTS = [
-    ['1', 'VR・layers（公式サンプルと同じ）', 'immersive-vr', { requiredFeatures: ['layers'] }],
-    ['2', 'VR・追加機能なし', 'immersive-vr', {}],
-    ['3', 'MR・追加機能なし', 'immersive-ar', {}],
-    ['4', 'VR・サイトと同じ追加機能', 'immersive-vr', OURS],
-    ['5', 'MR・サイトと同じ追加機能（今のサイト）', 'immersive-ar', OURS],
+    ['1', '公式サンプルのコピー（そのまま）', 'official-copy/system-keyboard.html'],
+    ['2', '公式サンプルのコピー（欄を空にする）', 'official-copy/system-keyboard.html?empty'],
+    ['3', '自作ページ・公式と同じVR・欄に文字を入れておく', 'immersive-vr', LAYERS],
+    ['4', '自作ページ・今のサイトと同じMR・欄に文字を入れておく', 'immersive-ar', OURS],
+    ['5', '4と同じ。ただし先に右の欄へ何か打っておく', 'immersive-ar', OURS],
   ]
-  const KEY = 'demo:keyboard-test'
+  const KEY = 'demo:keyboard-test-2'
   let results = {}
   try { results = JSON.parse(localStorage.getItem(KEY)) ?? {} } catch {}
   const show = () => {
@@ -49,8 +50,9 @@
   async function run([id, , mode, options]) {
     if (running) return
     running = true
-    const notes = []
+    const notes = id === '5' ? [`typed before:${document.getElementById('before').value.length}`] : []
     const focus = when => notes.push(`${when}:${document.hasFocus() ? 'focused' : 'not focused'}`)
+    focus('click')
     let session
     try {
       session = await navigator.xr.requestSession(mode, options)
@@ -63,11 +65,12 @@
     const canvas = document.createElement('canvas')
     const field = document.createElement('input')
     field.type = 'text'
+    field.value = 'Click anywhere to show the system keyboard'
     let ended = false, shown = false, received = 0
     session.addEventListener('end', () => {
       ended = true
       field.remove()
-      record(id, `${received ? `○ 届いた（${received}文字）` : shown ? '× 届かない' : '× キーボードが出ない'} / ${notes.join(', ')}`)
+      record(id, `${received ? `○ 届いた（${received}回）` : shown ? '× 届かない' : '× キーボードが出ない'} / ${notes.join(', ')}`)
       running = false
     })
     try {
@@ -103,7 +106,7 @@
       }
       session.requestAnimationFrame(draw)
       document.body.append(field)
-      field.addEventListener('input', () => { received = Math.max(received, field.value.length) })
+      field.addEventListener('input', () => { received += 1 })
       session.addEventListener('select', () => {
         if (shown) return
         field.focus()
@@ -126,12 +129,30 @@
 
   for (const test of TESTS) {
     const row = document.getElementById('tests').insertRow()
+    if (test.length === 3) {
+      const link = document.createElement('a')
+      link.className = 'button'
+      link.id = `test${test[0]}`
+      link.href = test[2]
+      link.textContent = `${test[0]} を開く`
+      row.insertCell().append(link)
+      row.insertCell().textContent = test[1]
+      row.insertCell().id = `state${test[0]}`
+      continue
+    }
     const button = document.createElement('button')
     button.id = `test${test[0]}`
     button.textContent = `${test[0]} を開始`
     button.addEventListener('click', () => run(test))
     row.insertCell().append(button)
-    row.insertCell().textContent = test[1]
+    const name = row.insertCell()
+    name.textContent = test[1]
+    if (test[0] === '5') {
+      const before = document.createElement('input')
+      before.id = 'before'
+      before.style.cssText = 'font:inherit;margin-left:12px;width:160px'
+      name.append(before)
+    }
     row.insertCell().id = `state${test[0]}`
   }
   show()
