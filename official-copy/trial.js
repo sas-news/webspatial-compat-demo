@@ -1,9 +1,8 @@
 // Watches Meta's sample from outside and reports to keyboard-test.html.
-// `?empty` is the only change to its behaviour: the field starts without text.
+// The only change to its behaviour: the session ends when the keyboard closes.
 (() => {
-  const empty = new URLSearchParams(location.search).has('empty')
-  const id = empty ? '2' : '1'
-  const KEY = 'demo:keyboard-test-2'
+  const id = '1'
+  const KEY = 'demo:keyboard-test-3'
   const notes = []
   const focus = when => notes.push(`${when}:${document.hasFocus() ? 'focused' : 'not focused'}`)
   const record = text => {
@@ -24,12 +23,14 @@
       throw error
     }
     focus('start')
-    let shown = false, inputs = 0, ended = false
-    document.addEventListener('input', () => { inputs += 1 }, true)
-    session.addEventListener('selectstart', () => {
-      const field = document.querySelector('body > input')
-      if (empty && field && !inputs) field.value = ''
-    })
+    let shown = false, received = false, ended = false
+    for (const type of ['focus', 'blur']) addEventListener(type, () => focus('changed'))
+    document.addEventListener('input', event => {
+      const { value } = event.target
+      notes.push(`${event.inputType} length:${value.length}`)
+      // The old text going away is not text that arrived.
+      if (value && !'Click anywhere to show the system keyboard'.startsWith(value)) received = true
+    }, true)
     session.addEventListener('visibilitychange', () => {
       if (session.visibilityState === 'visible-blurred') {
         shown = true
@@ -41,7 +42,7 @@
     })
     session.addEventListener('end', () => {
       ended = true
-      record(inputs ? `○ 届いた（${inputs}回）` : shown ? '× 届かない' : '× キーボードが出ない')
+      record(received ? '○ 届いた' : shown ? '× 届かない' : '× キーボードが出ない')
       setTimeout(() => { location.href = '../keyboard-test.html' }, 1500)
     })
     return session

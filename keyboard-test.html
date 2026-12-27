@@ -14,24 +14,25 @@
   pre { white-space: pre-wrap; background: #fff; padding: 10px; border-radius: 10px; font-size: 14px; }
 </style>
 <h1>キーボードの比較テスト</h1>
-<p>ボタンを押す → VRでトリガーを引く → 何文字か打つ → キーボードを閉じる → 自動でここへ戻る</p>
-<p>1と2は、開いたページの「ENTER VR」を押します。3から5は、届くと背景が<b>緑</b>になります。 <a href="./">メインページへ戻る</a></p>
+<p>始める → トリガーを引く → <b>abc</b> と打つ → キーボードを閉じる → 自動でここへ戻る</p>
+<p>2から5の背景: <b>青</b>＝フォーカスなし、<b>緑</b>＝フォーカスあり、<b>黄色</b>＝文字が届いた。 <a href="./">メインページへ戻る</a></p>
 <table id="tests"></table>
 <p>結果（これを送ってください）</p>
 <pre id="result"></pre>
 <script>
-  // Plain WebXR, without the compatibility layer: finds out which way of starting
-  // a session lets the headset's keyboard deliver text. 1 is Meta's sample itself.
+  // Plain WebXR, without the compatibility layer: looks for a way to keep or regain
+  // the page's focus in a session. Chromium lets a keyboard erase without it, but
+  // drops the text it inserts. 1 is Meta's sample itself.
   const OURS = { optionalFeatures: ['local-floor', 'hand-tracking'] }
-  const LAYERS = { requiredFeatures: ['layers'] }
+  const SENTENCE = 'Click anywhere to show the system keyboard'
   const TESTS = [
-    ['1', '公式サンプルのコピー（そのまま）', 'official-copy/system-keyboard.html'],
-    ['2', '公式サンプルのコピー（欄を空にする）', 'official-copy/system-keyboard.html?empty'],
-    ['3', '自作ページ・公式と同じVR・欄に文字を入れておく', 'immersive-vr', LAYERS],
-    ['4', '自作ページ・今のサイトと同じMR・欄に文字を入れておく', 'immersive-ar', OURS],
-    ['5', '4と同じ。ただし先に右の欄へ何か打っておく', 'immersive-ar', OURS],
+    ['1', '公式サンプルのコピー（開いたページで「ENTER VR」を押す）', 'official-copy/system-keyboard.html'],
+    ['2', 'VRでMetaボタンを押してメニューを開き、閉じてから打つ', 'menu'],
+    ['3', '押してから2秒後にVRが始まる', 'delay'],
+    ['4', '全画面にしてからVRに入る（ボタンを2回押す）', 'fullscreen'],
+    ['5', '「開始」の後、ブラウザ側に出るVRボタンで入る', 'offer'],
   ]
-  const KEY = 'demo:keyboard-test-2'
+  const KEY = 'demo:keyboard-test-3'
   let results = {}
   try { results = JSON.parse(localStorage.getItem(KEY)) ?? {} } catch {}
   const show = () => {
@@ -47,15 +48,37 @@
   }
   let running = false
 
-  async function run([id, , mode, options]) {
+  const start = {
+    menu: () => navigator.xr.requestSession('immersive-ar', OURS),
+    fullscreen: () => navigator.xr.requestSession('immersive-ar', OURS),
+    async delay() {
+      await new Promise(done => setTimeout(done, 2000))
+      return navigator.xr.requestSession('immersive-ar', OURS)
+    },
+    offer() {
+      if (!navigator.xr.offerSession) throw new Error('offerSession なし')
+      return navigator.xr.offerSession('immersive-ar', OURS)
+    },
+  }
+
+  async function run([id, , kind]) {
     if (running) return
+    if (kind === 'fullscreen' && !document.fullscreenElement) {
+      try {
+        await document.documentElement.requestFullscreen()
+        document.getElementById(`state${id}`).textContent = 'もう一度押す'
+      } catch (error) {
+        record(id, `全画面にできず / ${error}`)
+      }
+      return
+    }
     running = true
-    const notes = id === '5' ? [`typed before:${document.getElementById('before').value.length}`] : []
+    const notes = []
     const focus = when => notes.push(`${when}:${document.hasFocus() ? 'focused' : 'not focused'}`)
     focus('click')
     let session
     try {
-      session = await navigator.xr.requestSession(mode, options)
+      session = await start[kind]()
     } catch (error) {
       record(id, `開始できず / ${error}`)
       running = false
@@ -65,59 +88,52 @@
     const canvas = document.createElement('canvas')
     const field = document.createElement('input')
     field.type = 'text'
-    field.value = 'Click anywhere to show the system keyboard'
-    let ended = false, shown = false, received = 0
+    field.value = SENTENCE
+    let ended = false, requested = false, shown = false, received = false
+    const pageFocus = () => focus('changed')
+    addEventListener('focus', pageFocus)
+    addEventListener('blur', pageFocus)
     session.addEventListener('end', () => {
       ended = true
+      notes.push(`end length:${field.value.length}`)
       field.remove()
-      record(id, `${received ? `○ 届いた（${received}回）` : shown ? '× 届かない' : '× キーボードが出ない'} / ${notes.join(', ')}`)
+      removeEventListener('focus', pageFocus)
+      removeEventListener('blur', pageFocus)
+      if (document.fullscreenElement) document.exitFullscreen()
+      record(id, `${received ? '○ 届いた' : shown ? '× 届かない' : '× キーボードが出ない'} / ${notes.join(', ')}`)
       running = false
     })
     try {
       const gl = canvas.getContext('webgl2', { xrCompatible: true })
       await gl.makeXRCompatible()
-      const layers = Boolean(options.requiredFeatures)
-      const space = await session.requestReferenceSpace('local')
-      let binding, projection, framebuffer
-      if (layers) {
-        binding = new XRWebGLBinding(session, gl)
-        projection = binding.createProjectionLayer({ space })
-        framebuffer = gl.createFramebuffer()
-        session.updateRenderState({ layers: [projection] })
-      } else session.updateRenderState({ baseLayer: new XRWebGLLayer(session, gl) })
-      const clear = () => {
-        gl.clearColor(...(received ? [0.1, 0.6, 0.25, 1] : [0.15, 0.2, 0.35, 1]))
-        gl.clear(gl.COLOR_BUFFER_BIT)
-      }
-      const draw = (_, frame) => {
+      session.updateRenderState({ baseLayer: new XRWebGLLayer(session, gl) })
+      const draw = () => {
         if (ended) return
         session.requestAnimationFrame(draw)
-        if (!layers) {
-          gl.bindFramebuffer(gl.FRAMEBUFFER, session.renderState.baseLayer.framebuffer)
-          clear()
-          return
-        }
-        gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
-        for (const view of frame.getViewerPose(space)?.views ?? []) {
-          const { colorTexture } = binding.getViewSubImage(projection, view)
-          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, colorTexture, 0)
-          clear()
-        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, session.renderState.baseLayer.framebuffer)
+        gl.clearColor(...(received ? [0.9, 0.7, 0.1, 1] : document.hasFocus() ? [0.1, 0.6, 0.25, 1] : [0.15, 0.2, 0.5, 1]))
+        gl.clear(gl.COLOR_BUFFER_BIT)
       }
       session.requestAnimationFrame(draw)
       document.body.append(field)
-      field.addEventListener('input', () => { received += 1 })
+      field.addEventListener('input', event => {
+        notes.push(`${event.inputType} length:${field.value.length}`)
+        // The old text going away is not text that arrived.
+        if (field.value && !SENTENCE.startsWith(field.value)) received = true
+      })
       session.addEventListener('select', () => {
         if (shown) return
+        requested = true
         field.focus()
         focus('request')
       })
       session.addEventListener('visibilitychange', () => {
-        if (session.visibilityState === 'visible-blurred') {
+        // Before the first press it is Meta's menu that covers the session.
+        focus(session.visibilityState)
+        if (!requested) return
+        if (session.visibilityState !== 'visible') {
           shown = true
-          focus('keyboard')
-        } else if (session.visibilityState === 'visible' && shown) {
-          focus('closed')
+        } else if (shown) {
           setTimeout(() => { if (!ended) session.end() }, 1500)
         }
       })
@@ -129,7 +145,7 @@
 
   for (const test of TESTS) {
     const row = document.getElementById('tests').insertRow()
-    if (test.length === 3) {
+    if (test[2].includes('/')) {
       const link = document.createElement('a')
       link.className = 'button'
       link.id = `test${test[0]}`
@@ -145,14 +161,7 @@
     button.textContent = `${test[0]} を開始`
     button.addEventListener('click', () => run(test))
     row.insertCell().append(button)
-    const name = row.insertCell()
-    name.textContent = test[1]
-    if (test[0] === '5') {
-      const before = document.createElement('input')
-      before.id = 'before'
-      before.style.cssText = 'font:inherit;margin-left:12px;width:160px'
-      name.append(before)
-    }
+    row.insertCell().textContent = test[1]
     row.insertCell().id = `state${test[0]}`
   }
   show()
