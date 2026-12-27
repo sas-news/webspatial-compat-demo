@@ -1,0 +1,51 @@
+{
+  "name": "Spatial Minesweeper",
+  "short_name": "Spatial Minesweeper",
+  "description": "A 3D minesweeper game designed for spatial computing platforms",
+  "version": "1.0.0",
+  "start_url": "/",
+  "xr_main_scene": {
+    "default_size": {
+      "width": 1200,
+      "height": 1800
+    },
+    "resizability": {
+      "minWidth": 1200,
+      "minHeight": 1800,
+      "maxWidth": 1400,
+      "maxHeight": 2100
+     }
+  },
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "transparent",
+  "categories": ["games", "entertainment", "spatial"],
+  "lang": "en",
+  "scope": "/",
+  "icons": [
+    {
+      "src": "/icons/icon192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon1024.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon1024maskable.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

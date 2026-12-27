@@ -1,0 +1,8 @@
+These sites were made by other people. They are unmodified apart from being
+built with the WebSpatial compatibility layer.
+
+shop/         https://github.com/georgebutler/webspatial-shop (commit 7520318)
+              Copyright (c) 2026 George Butler, MIT License: shop/LICENSE.txt
+              3D models from Poly Haven (CC0): https://polyhaven.com
+minesweeper/  https://github.com/SYBIOTE/Minesweeper-Web-Spatial (commit 4bfbfcd)
+              by SYBIOTE, MIT License as stated in its README
