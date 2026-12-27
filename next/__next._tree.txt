@@ -1,3 +1,3 @@
 :HL["/webspatial-compat-demo/next/_next/static/chunks/0d9fjf8el4rlb.css","style"]
 1:[["children",{"s":"__PAGE__","h":160}]]
-0:{"b":"w0uaAgEGm-g8ZlnMXLNId","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"9VpKjkMr_t-UOtziYR5qE","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
